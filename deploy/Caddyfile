@@ -1,0 +1,21 @@
+# Caddyfile — Automatic HTTPS Reverse Proxy for YouPI-PG
+# - Terminates HTTPS automatically with Let's Encrypt for pay.yourdomain.com
+# - Forwards checkout traffic to 127.0.0.1:7000
+# - Admin (6001), Control Center (8090), and Observers (6002, 6003) are never exposed.
+
+pay.yourdomain.com {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+
+    @blocked path /admin* /control-center* /supervisor* /observer*
+    respond @blocked 403
+
+    reverse_proxy 127.0.0.1:7000 {
+        flush_interval -1
+    }
+}

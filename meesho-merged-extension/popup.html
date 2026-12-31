@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meesho assistant by Silloin</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <div>
+          <h1>Meesho assistant by Silloin</h1>
+          <p class="subtitle">Multi-Account Orders, Selective Download &amp; PDF</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="licenseBadge" class="badge badge-free" title="License Status">Free</span>
+        <button id="upgradeProBtn" class="btn btn-xs btn-accent" type="button">Upgrade to Pro</button>
+        <button id="refreshLicenseBtn" class="btn btn-xs btn-ghost" type="button" title="Refresh license status">↻</button>
+        <span id="statusBadge" class="badge badge-idle">Idle</span>
+      </div>
+    </header>
+
+    <!-- Main Tabbed Navigation -->
+    <nav class="main-tabs" role="tablist" aria-label="Extension Views">
+      <button class="main-tab-btn active" type="button" role="tab" data-tab="accounts">Accounts</button>
+      <button class="main-tab-btn" type="button" role="tab" data-tab="scan">Scan</button>
+      <button class="main-tab-btn" type="button" role="tab" data-tab="download">Select &amp; DL</button>
+      <button class="main-tab-btn" type="button" role="tab" data-tab="merge">Merge &amp; Crop</button>
+      <button class="main-tab-btn" type="button" role="tab" data-tab="manifest">Manifest</button>
+      <button class="main-tab-btn" type="button" role="tab" data-tab="labels">Label PDF</button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: ACCOUNTS                                                    -->
+    <!-- =================================================================== -->
+    <div id="tab-accounts" class="tab-panel active" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Meesho Accounts</h2>
+          <button id="toggleAddAccountBtn" class="btn btn-sm btn-outline" type="button">+ Add Account</button>
+        </div>
+
+        <div class="mode-switch" role="group" aria-label="Account Selection Mode">
+          <button id="modeSingleBtn" class="mode-btn active" type="button" data-mode="single">Single Account</button>
+          <button id="modeMultiBtn" class="mode-btn" type="button" data-mode="multi">Multi-Account / All</button>
+        </div>
+
+        <div id="multiSelectControls" class="multi-controls hidden">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="selectAllAccounts" />
+            <span>Select All Accounts</span>
+          </label>
+          <span id="selectedCountText" class="muted-text">0 selected</span>
+        </div>
+
+        <div id="accountsList" class="accounts-list">
+          <div class="empty-state">No accounts saved yet. Click "+ Add Account" to get started.</div>
+        </div>
+
+        <form id="accountForm" class="account-form hidden">
+          <input type="hidden" id="editAccountId" />
+          <div class="form-title" id="accountFormTitle">Add Meesho Account</div>
+          <div class="form-group">
+            <label for="accLabel">Store Name / Account Label</label>
+            <input type="text" id="accLabel" placeholder="e.g. Store 1 - Fashion Hub" required />
+          </div>
+          <div class="form-group">
+            <label for="accLoginId">Email / Mobile ID</label>
+            <input type="text" id="accLoginId" placeholder="Email or 10-digit mobile" required />
+          </div>
+          <div class="form-group">
+            <label for="accPassword">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="accPassword" placeholder="Meesho supplier password" required />
+              <button type="button" id="togglePasswordBtn" class="btn-icon" title="Show/Hide Password">👁</button>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="cancelAccountBtn" class="btn btn-sm btn-ghost">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save Account</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: SCAN ORDERS                                                 -->
+    <!-- =================================================================== -->
+    <div id="tab-scan" class="tab-panel" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Order Reading Scope</h2>
+          <button id="clearDataBtn" class="btn btn-xs btn-ghost" type="button" title="Clear cached orders">Clear</button>
+        </div>
+        <div class="tabs-grid">
+          <label class="tab-chip">
+            <input type="checkbox" name="orderTab" value="on_hold" checked />
+            <span>On Hold</span>
+          </label>
+          <label class="tab-chip">
+            <input type="checkbox" name="orderTab" value="pending" checked />
+            <span>Pending</span>
+          </label>
+          <label class="tab-chip">
+            <input type="checkbox" name="orderTab" value="ready_to_ship" checked />
+            <span>Ready to Ship</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="action-row">
+          <button id="startScrapeBtn" class="btn btn-primary btn-block" type="button">
+            Read Orders
+          </button>
+          <button id="stopScrapeBtn" class="btn btn-danger hidden" type="button">
+            Stop
+          </button>
+        </div>
+
+        <div id="progressBox" class="progress-box hidden">
+          <div class="progress-bar-track">
+            <div id="progressBarFill" class="progress-bar-fill" style="width: 0%"></div>
+          </div>
+          <div id="progressMessage" class="progress-message">Initializing...</div>
+        </div>
+
+        <div id="errorBanner" class="alert alert-error hidden"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Scan Summary</h2>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-value" id="metricOrders">0</span>
+            <span class="metric-label">Total Orders</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-value" id="metricProducts">0</span>
+            <span class="metric-label">Products</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-value" id="metricPieces">0</span>
+            <span class="metric-label">Total Pieces</span>
+          </div>
+        </div>
+        <div id="previewMeta" class="preview-meta muted-text">
+          No orders scanned yet.
+        </div>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: SELECT & DOWNLOAD (Cross-Account Allocation + Verification) -->
+    <!-- =================================================================== -->
+    <div id="tab-download" class="tab-panel" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Scanned Orders &amp; Selective Download</h2>
+          <div class="inline-btns">
+            <button id="selectAllSkusBtn" class="btn btn-xs btn-outline" type="button">Max All</button>
+            <button id="resetSkuQtysBtn" class="btn btn-xs btn-ghost" type="button">Zero All</button>
+          </div>
+        </div>
+
+        <input type="text" id="skuSearchInput" class="filter-input" placeholder="🔎 Filter by SKU, product, size, or color…" />
+
+        <div id="skuTableWrap" class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:26px"><input type="checkbox" id="toggleAllSkusCheck" title="Include/Exclude all" /></th>
+                <th>SKU / Variant</th>
+                <th style="width:52px; text-align:center;">Avail</th>
+                <th style="width:68px; text-align:center;">DL Qty</th>
+              </tr>
+            </thead>
+            <tbody id="skuSelectionBody">
+              <tr><td colspan="4" class="empty-cell">Scan orders first to select SKUs and quantities.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Cross-Account Allocation Plan</h2>
+        </div>
+        <div id="allocationPreviewBox" class="allocation-box muted-text">
+          Select SKUs and enter Download Qty above to preview account split.
+        </div>
+        <div class="action-row" style="margin-top: 8px;">
+          <button id="startDownloadBtn" class="btn btn-accent btn-block" type="button" disabled>
+            Start Selective Download
+          </button>
+          <button id="stopDownloadBtn" class="btn btn-danger hidden" type="button">
+            Stop
+          </button>
+        </div>
+      </section>
+
+      <section id="verificationSection" class="card hidden">
+        <div class="card-header">
+          <h2>Verification Report</h2>
+          <div class="inline-btns">
+            <button id="retryFailedBtn" class="btn btn-xs btn-outline hidden" type="button">Retry Failed Items</button>
+            <button id="clearReportBtn" class="btn btn-xs btn-ghost" type="button" title="Clear verification report">Clear</button>
+          </div>
+        </div>
+        <div id="verificationList" class="verification-list"></div>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3B: MERGE & CROP LABELS                                        -->
+    <!-- =================================================================== -->
+    <div id="tab-merge" class="tab-panel" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Auto-Collected Label PDFs</h2>
+          <div class="inline-btns">
+            <label class="checkbox-inline" style="font-size:10.5px;">
+              <input type="checkbox" id="selectAllCollectedPdfs" checked />
+              <span>All</span>
+            </label>
+            <button id="clearCollectedPdfsBtn" class="btn btn-xs btn-ghost" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div id="collectedPdfsList" class="collected-pdfs-list">
+          <div class="empty-state">No downloaded Meesho label PDFs collected in this session yet.</div>
+        </div>
+
+        <p class="hint-text">
+          Tip: To auto-read Chrome downloads via <code>file://</code>, enable <strong>"Allow access to file URLs"</strong> in <code>chrome://extensions</code>, or pick files manually below.
+        </p>
+
+        <div id="pdfDropZone" class="drop-zone">
+          <input type="file" id="manualPdfFilesInput" accept=".pdf" multiple class="hidden" />
+          <div class="drop-zone-text">📄 Drop Meesho Label PDFs here or <button type="button" id="browsePdfFilesBtn" class="link-btn">Browse Files</button></div>
+          <div id="manualFilesSummary" class="muted-text" style="font-size:10.5px; margin-top:3px;"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Thermal Size &amp; Crop Settings</h2>
+        </div>
+
+        <div class="preset-grid" id="sizePresetGrid">
+          <button type="button" class="preset-btn" data-preset="4x6">4 × 6 in</button>
+          <button type="button" class="preset-btn" data-preset="6x4">6 × 4 in</button>
+          <button type="button" class="preset-btn" data-preset="3x5">3 × 5 in</button>
+          <button type="button" class="preset-btn active" data-preset="4x4">4 × 4 in</button>
+          <button type="button" class="preset-btn" data-preset="custom">Custom</button>
+        </div>
+
+        <div id="customSizeRow" class="custom-size-row hidden">
+          <div class="form-group">
+            <label for="customWidthInput">Width</label>
+            <input type="number" id="customWidthInput" step="0.1" min="1" value="4" />
+          </div>
+          <div class="form-group">
+            <label for="customHeightInput">Height</label>
+            <input type="number" id="customHeightInput" step="0.1" min="1" value="4" />
+          </div>
+          <div class="form-group">
+            <label for="customUnitSelect">Unit</label>
+            <select id="customUnitSelect">
+              <option value="in" selected>Inches</option>
+              <option value="mm">mm</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="crop-options">
+          <label class="crop-radio">
+            <input type="radio" name="cropMode" value="auto" checked />
+            <span>Auto-Crop Label + Bill To Header</span>
+          </label>
+          <label class="crop-radio">
+            <input type="radio" name="cropMode" value="custom" />
+            <span>Custom Margins / Crop Box (Advanced)</span>
+          </label>
+          <label class="crop-radio">
+            <input type="radio" name="cropMode" value="none" />
+            <span>Full Page (No Crop)</span>
+          </label>
+        </div>
+
+        <div id="customMarginsBox" class="custom-margins-grid hidden">
+          <div class="form-group">
+            <label for="trimTopInput">Top %</label>
+            <input type="number" id="trimTopInput" min="0" max="45" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="trimBottomInput">Bottom %</label>
+            <input type="number" id="trimBottomInput" min="0" max="85" value="47.5" step="0.5" />
+          </div>
+          <div class="form-group">
+            <label for="trimLeftInput">Left %</label>
+            <input type="number" id="trimLeftInput" min="0" max="40" value="1.5" step="0.5" />
+          </div>
+          <div class="form-group">
+            <label for="trimRightInput">Right %</label>
+            <input type="number" id="trimRightInput" min="0" max="40" value="1.5" step="0.5" />
+          </div>
+        </div>
+
+        <label class="checkbox-inline" style="margin-top:8px;">
+          <input type="checkbox" id="scaleToFitCheck" checked />
+          <span>Scale to Fit Target Size (Preserve Barcode Aspect Ratio)</span>
+        </label>
+
+        <button id="mergeCropBtn" class="btn btn-accent btn-block" type="button" style="margin-top:10px;">
+          Merge &amp; Download Cropped PDF
+        </button>
+
+        <div id="mergeProgressBox" class="progress-box hidden">
+          <div class="progress-bar-track">
+            <div id="mergeProgressFill" class="progress-bar-fill" style="width: 0%"></div>
+          </div>
+          <div id="mergeProgressText" class="progress-message">Ready</div>
+        </div>
+
+        <div id="mergeErrorBanner" class="alert alert-error hidden"></div>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: MANIFEST PDF                                                -->
+    <!-- =================================================================== -->
+    <div id="tab-manifest" class="tab-panel" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Warehouse Pick &amp; Pack Manifest PDF</h2>
+        </div>
+
+        <div class="scope-switch" role="group" aria-label="PDF Export Scope">
+          <label class="scope-option">
+            <input type="radio" name="pdfScope" value="all" checked />
+            <span>All Scanned Orders</span>
+          </label>
+          <label class="scope-option">
+            <input type="radio" name="pdfScope" value="selected" />
+            <span>Selected / Downloaded Only</span>
+          </label>
+        </div>
+
+        <div id="manifestMeta" class="preview-meta muted-text" style="margin-top:8px;">
+          No orders ready for PDF.
+        </div>
+
+        <button id="generatePdfBtn" class="btn btn-accent btn-block" type="button" disabled>
+          Download Manifest PDF
+        </button>
+
+        <div class="table-scroll" style="margin-top:10px; max-height: 220px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:24px">#</th>
+                <th>Product / SKU</th>
+                <th>Size</th>
+                <th>Color</th>
+                <th style="width:40px; text-align:right;">Qty</th>
+              </tr>
+            </thead>
+            <tbody id="manifestPreviewBody">
+              <tr><td colspan="5" class="empty-cell">No manifest rows yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 5: LABEL PDF EXTRACTOR (Merged Tool)                           -->
+    <!-- =================================================================== -->
+    <div id="tab-labels" class="tab-panel" role="tabpanel">
+      <section class="card">
+        <div class="card-header">
+          <h2>Label PDF Extractor</h2>
+          <span class="muted-text" style="font-size: 11px;">Open a Meesho label PDF tab first</span>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-purple" id="extractBtn" type="button">🔍 Extract Labels</button>
+          <button class="btn btn-pdf" id="exportPdfBtn" type="button" disabled>⬇ PDF</button>
+          <button class="btn btn-csv" id="exportCsvBtn" type="button" disabled>⬇ CSV</button>
+          <button class="btn btn-excel" id="exportExcelBtn" type="button" disabled>⬇ Excel</button>
+          <button class="btn btn-clear" id="clearBtn" type="button" disabled>✖ Clear</button>
+        </div>
+
+        <div id="labelStatus" class="label-status">
+          <div class="spinner" id="spinner"></div>
+          <span id="statusText">Open a Meesho label PDF in this tab, then click Extract.</span>
+        </div>
+      </section>
+
+      <div class="summary-row" id="summaryRow" style="display:none;">
+        <div class="badge-box">
+          <span class="num" id="totalLabels">0</span>
+          <span class="lbl">Labels</span>
+        </div>
+        <div class="badge-box">
+          <span class="num" id="uniqueSkus">0</span>
+          <span class="lbl">Products</span>
+        </div>
+        <div class="badge-box">
+          <span class="num" id="totalQty">0</span>
+          <span class="lbl">Total Qty</span>
+        </div>
+      </div>
+
+      <div id="filterRow" style="display:none;">
+        <input type="text" id="filterInput" class="filter-input" placeholder="🔎  Filter by product, SKU, size, or color…" />
+      </div>
+
+      <table id="resultTable">
+        <thead>
+          <tr>
+            <th style="width:28px">#</th>
+            <th>SKU</th>
+            <th>Size</th>
+            <th>Color</th>
+            <th style="width:45px; text-align:center;">Qty</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Local Offline Libraries -->
+  <script src="libs/pdf.min.js"></script>
+  <script src="libs/pdf-lib.min.js"></script>
+  <script src="libs/jspdf.umd.min.js"></script>
+  <script src="libs/jspdf.plugin.autotable.min.js"></script>
+  <script src="pdf-processor.js"></script>
+  <script src="popup.js"></script>
+  <script src="labels-tab.js"></script>
+</body>
+</html>
